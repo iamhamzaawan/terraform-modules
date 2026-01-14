@@ -1,3 +1,14 @@
+# CloudWatch Log Group for MSK
+module "cloudwatch_log_group" {
+  source = "../cloudwatch-log-group"
+  count  = local.create_cloudwatch_log_group ? 1 : 0
+
+  name              = local.cloudwatch_log_group_name
+  retention_in_days = var.cloudwatch_log_retention_in_days
+
+  tags = var.tags
+}
+
 # MSK Cluster
 resource "aws_msk_cluster" "this" {
   count = local.create_count
@@ -96,7 +107,7 @@ resource "aws_msk_cluster" "this" {
             for_each = lookup(broker_logs.value, "cloudwatch_logs", null) != null ? [broker_logs.value.cloudwatch_logs] : []
             content {
               enabled   = cloudwatch_logs.value.enabled
-              log_group = lookup(cloudwatch_logs.value, "log_group", null)
+              log_group = local.create_cloudwatch_log_group ? module.cloudwatch_log_group[0].log_group_name : lookup(cloudwatch_logs.value, "log_group", null)
             }
           }
 

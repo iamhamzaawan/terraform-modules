@@ -128,6 +128,24 @@ variable "open_monitoring" {
   default = null
 }
 
+variable "create_cloudwatch_log_group" {
+  description = "Whether to create CloudWatch log group for MSK (if logging is enabled and log_group is not specified)"
+  type        = bool
+  default     = true
+}
+
+variable "cloudwatch_log_group_name" {
+  description = "Name of the CloudWatch log group (if creating one)"
+  type        = string
+  default     = null
+}
+
+variable "cloudwatch_log_retention_in_days" {
+  description = "CloudWatch log retention in days"
+  type        = number
+  default     = 7
+}
+
 variable "tags" {
   description = "Map of tags to assign to resources"
   type        = map(string)
