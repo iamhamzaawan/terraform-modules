@@ -16,32 +16,28 @@ module "cloudwatch_log_group" {
 }
 
 # IAM Role for Enhanced Monitoring
-resource "aws_iam_role" "monitoring" {
-  count = local.create_count > 0 && var.create_monitoring_role ? 1 : 0
+module "monitoring_role" {
+  source = "../iam-role"
+  count  = local.create_count > 0 && var.create_monitoring_role ? 1 : 0
 
   name = var.monitoring_role_name != null ? var.monitoring_role_name : "${var.name}-monitoring"
 
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Action = "sts:AssumeRole"
-        Effect = "Allow"
-        Principal = {
-          Service = "monitoring.rds.amazonaws.com"
-        }
+  assume_role_policy_statements = [
+    {
+      effect  = "Allow"
+      actions = ["sts:AssumeRole"]
+      principals = {
+        type        = "Service"
+        identifiers = ["monitoring.rds.amazonaws.com"]
       }
-    ]
-  })
+    }
+  ]
+
+  managed_policy_arns = [
+    "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
+  ]
 
   tags = var.tags
-}
-
-resource "aws_iam_role_policy_attachment" "monitoring" {
-  count = local.create_count > 0 && var.create_monitoring_role ? 1 : 0
-
-  role       = aws_iam_role.monitoring[0].name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
 
 # Security Group
@@ -100,7 +96,7 @@ resource "aws_rds_cluster" "this" {
   performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
 
   monitoring_interval = var.monitoring_interval
-  monitoring_role_arn = var.create_monitoring_role ? aws_iam_role.monitoring[0].arn : null
+  monitoring_role_arn = var.create_monitoring_role ? module.monitoring_role[0].role_arn : null
 
   deletion_protection       = var.deletion_protection
   skip_final_snapshot       = var.skip_final_snapshot
@@ -135,7 +131,7 @@ resource "aws_rds_cluster_instance" "this" {
   performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
 
   monitoring_interval = var.monitoring_interval
-  monitoring_role_arn = var.create_monitoring_role ? aws_iam_role.monitoring[0].arn : null
+  monitoring_role_arn = var.create_monitoring_role ? module.monitoring_role[0].role_arn : null
 
   db_parameter_group_name = var.db_parameter_group_name
 

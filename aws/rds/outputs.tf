@@ -51,7 +51,7 @@ output "db_option_group_id" {
 
 output "monitoring_role_arn" {
   description = "IAM role ARN for enhanced monitoring"
-  value       = var.create && var.create_monitoring_role ? aws_iam_role.monitoring[0].arn : null
+  value       = var.create && var.create_monitoring_role ? module.monitoring_role[0].role_arn : null
 }
 
 output "security_group_id" {

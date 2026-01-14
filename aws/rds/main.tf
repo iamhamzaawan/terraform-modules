@@ -115,32 +115,28 @@ module "cloudwatch_log_group" {
 }
 
 # IAM Role for Enhanced Monitoring
-resource "aws_iam_role" "monitoring" {
-  count = local.create_count > 0 && var.create_monitoring_role ? 1 : 0
+module "monitoring_role" {
+  source = "../iam-role"
+  count  = local.create_count > 0 && var.create_monitoring_role ? 1 : 0
 
   name = var.monitoring_role_name != null ? var.monitoring_role_name : "${var.identifier}-monitoring"
 
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Action = "sts:AssumeRole"
-        Effect = "Allow"
-        Principal = {
-          Service = "monitoring.rds.amazonaws.com"
-        }
+  assume_role_policy_statements = [
+    {
+      effect  = "Allow"
+      actions = ["sts:AssumeRole"]
+      principals = {
+        type        = "Service"
+        identifiers = ["monitoring.rds.amazonaws.com"]
       }
-    ]
-  })
+    }
+  ]
+
+  managed_policy_arns = [
+    "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
+  ]
 
   tags = var.tags
-}
-
-resource "aws_iam_role_policy_attachment" "monitoring" {
-  count = local.create_count > 0 && var.create_monitoring_role ? 1 : 0
-
-  role       = aws_iam_role.monitoring[0].name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
 
 # RDS Instance (Primary)
@@ -186,7 +182,7 @@ resource "aws_db_instance" "this" {
   performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
 
   monitoring_interval = var.monitoring_interval
-  monitoring_role_arn = var.create_monitoring_role ? aws_iam_role.monitoring[0].arn : null
+  monitoring_role_arn = var.create_monitoring_role ? module.monitoring_role[0].role_arn : null
 
   parameter_group_name = local.parameter_group_name
   option_group_name    = length(var.options) > 0 ? aws_db_option_group.this[0].name : null
@@ -238,7 +234,7 @@ resource "aws_db_instance" "replica" {
   performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
 
   monitoring_interval = var.monitoring_interval
-  monitoring_role_arn = var.create_monitoring_role ? aws_iam_role.monitoring[0].arn : null
+  monitoring_role_arn = var.create_monitoring_role ? module.monitoring_role[0].role_arn : null
 
   # Replicas can have their own parameter group or use the primary's (or default if none)
   parameter_group_name = try(each.value.create_db_parameter_group, false) && length(try(each.value.parameters, [])) > 0 ? aws_db_parameter_group.replica[each.key].name : local.parameter_group_name
